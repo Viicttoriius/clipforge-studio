@@ -59,6 +59,19 @@ pnpm dev
 pnpm typecheck
 pnpm test
 
-# 4. Generar el instalador autónomo de Windows (apps/desktop/release/ClipForge-Studio-Setup-0.5.0.exe)
+# 4. Generar el instalador autónomo de Windows (apps/desktop/release/ClipForge-Studio-Setup-0.5.0.exe + .sha256)
 pnpm dist:win
 ```
+
+---
+
+## Auto-Actualización en 1 Clic (GitHub Releases)
+
+ClipForge Studio incluye `GitHubAutoUpdater` integrado en Electron:
+1. Comprueba periódicamente `https://api.github.com/repos/Viicttoriius/clipforge-studio/releases/latest`.
+2. Si detecta una versión superior a la instalada, **descarga automáticamente el nuevo `.exe` en segundo plano** y verifica su integridad criptográfica `.sha256`.
+3. Muestra un aviso superior con el botón **«Reiniciar y actualizar ahora»**, que instala la actualización en modo silencioso (`/VERYSILENT /AUTORELAUNCH=1`) y relanza la aplicación actualizada sin asistentes manuales.
+4. Para publicar una nueva versión automáticamente vía GitHub Actions (`.github/workflows/release.yml`), actualiza `version` en `apps/desktop/package.json` y sube un tag:
+   ```bash
+   git tag v0.5.1 && git push --tags
+   ```

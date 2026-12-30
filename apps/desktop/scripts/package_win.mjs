@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -109,13 +110,21 @@ cpSync(stageApi, join(desktopRoot, "release", "win-unpacked", "resources", "api"
   force: true,
 });
 
-console.log("5/5 Compilando instalador completo ClipForge-Studio-Setup-0.5.0.exe con Inno Setup 6...");
+const desktopPkg = JSON.parse(readFileSync(join(desktopRoot, "package.json"), "utf8"));
+const appVersion = desktopPkg.version || "0.5.0";
+const exeFileName = `ClipForge-Studio-Setup-${appVersion}.exe`;
+
+console.log(`5/5 Compilando instalador completo ${exeFileName} con Inno Setup 6...`);
 const isccCandidates = [
   process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Programs", "Inno Setup 6", "ISCC.exe") : "",
   "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe",
   "C:\\Program Files\\Inno Setup 6\\ISCC.exe",
 ].filter(Boolean);
 const iscc = isccCandidates.find((p) => existsSync(p)) ?? "ISCC.exe";
-run(iscc, [join(desktopRoot, "build", "installer.iss")], desktopRoot);
+run(iscc, [`/DMyAppVersion=${appVersion}`, join(desktopRoot, "build", "installer.iss")], desktopRoot);
 
-console.log("¡Instalador generado con éxito en apps/desktop/release/ClipForge-Studio-Setup-0.5.0.exe!");
+const finalExePath = join(desktopRoot, "release", exeFileName);
+const sha256 = createHash("sha256").update(readFileSync(finalExePath)).digest("hex");
+writeFileSync(`${finalExePath}.sha256`, `${sha256}  ${exeFileName}\n`, "utf8");
+
+console.log(`¡Instalador y checksum SHA-256 generados con éxito en apps/desktop/release/${exeFileName}!`);

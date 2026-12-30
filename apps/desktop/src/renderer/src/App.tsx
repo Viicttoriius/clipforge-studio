@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { HealthReport, Job, ServerEvent } from "@clipforge/shared";
 import {
   AlertCircle,
+  ArrowDownCircle,
   CalendarClock,
   CheckCircle2,
   Clapperboard,
@@ -9,8 +10,10 @@ import {
   Film,
   Layers,
   Radio,
+  RefreshCw,
   Sparkles,
 } from "lucide-react";
+import type { UpdaterState } from "../../preload/bridge.js";
 import { api } from "./lib/api.js";
 import { useLiveEvents } from "./lib/useLiveEvents.js";
 import { ReviewStudioView } from "./views/ReviewStudioView.js";
@@ -43,6 +46,17 @@ export function App() {
   const [selectedStudioVodId, setSelectedStudioVodId] = useState<string | null>(null);
   const [activeJobsByVod, setActiveJobsByVod] = useState<Record<string, Job>>({});
   const [latestSetupJob, setLatestSetupJob] = useState<Job | null>(null);
+  const [updater, setUpdater] = useState<UpdaterState | null>(null);
+
+  useEffect(() => {
+    if (!window.clipforge?.getUpdaterState) return;
+    void window.clipforge.getUpdaterState().then((st) => {
+      if (st) setUpdater(st);
+    });
+    return window.clipforge.onUpdaterState((st) => {
+      setUpdater(st);
+    });
+  }, []);
 
   const refreshHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -85,6 +99,39 @@ export function App() {
 
   return (
     <div className="flex h-screen w-screen flex-col text-zinc-100">
+      {/* Banner automático de Auto-Actualización (autodescarga en segundo plano + 1 clic para reiniciar) */}
+      {updater?.status === "downloading" && (
+        <div className="flex items-center justify-between border-b border-cyan-500/30 bg-[#0D1824] px-5 py-2 text-xs text-cyan-200">
+          <div className="flex items-center gap-2">
+            <ArrowDownCircle className="h-4 w-4 animate-bounce text-cyan-400" />
+            <span>
+              Nueva versión <strong>v{updater.latestVersion}</strong> detectada · Descargando actualización en segundo plano ({updater.downloadedMb} / {updater.totalMb} MB)...
+            </span>
+          </div>
+          <span className="font-mono font-bold text-cyan-300">{updater.progressPct}%</span>
+        </div>
+      )}
+
+      {(updater?.status === "downloaded" || updater?.status === "installing") && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-500/40 bg-[#0D211B] px-5 py-2.5 text-xs text-emerald-100">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-emerald-400" />
+            <span>
+              ¡Actualización <strong>ClipForge Studio v{updater.latestVersion}</strong> descargada y lista para instalar!
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={updater.status === "installing"}
+            onClick={() => void window.clipforge?.quitAndInstallUpdate()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 shadow hover:bg-emerald-300 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${updater.status === "installing" ? "animate-spin" : ""}`} />
+            {updater.status === "installing" ? "Reiniciando y actualizando..." : "Reiniciar y actualizar ahora"}
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar Moderno */}
         <aside className="flex w-68 shrink-0 flex-col justify-between border-r border-[#1E2634] bg-[#0B0E14] px-3.5 py-5">
@@ -217,6 +264,7 @@ export function App() {
               onRefreshHealth={refreshHealth}
               healthLoading={healthLoading}
               latestSetupJob={latestSetupJob}
+              updater={updater}
             />
           )}
         </main>
@@ -241,8 +289,8 @@ export function App() {
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-zinc-500 shrink-0">
-          <span>ClipForge Studio v0.5</span>
+        <div className="flex items-center gap-3 text-zinc-400 shrink-0">
+          <span>ClipForge Studio v{updater?.currentVersion ?? "0.5.0"}</span>
           <span>·</span>
           <span>100% Privado en tu PC</span>
         </div>

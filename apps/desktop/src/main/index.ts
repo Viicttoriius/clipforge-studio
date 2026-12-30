@@ -2,8 +2,10 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { GitHubAutoUpdater } from "./updater.js";
 
 const managedChildren: ChildProcess[] = [];
+let autoUpdater: GitHubAutoUpdater | null = null;
 
 // Fuerza renderizado nítido High-DPI y subpíxel ClearType LCD en Windows (evita texto borroso en escalas 125%/150%)
 app.commandLine.appendSwitch("high-dpi-support", "1");
@@ -125,6 +127,10 @@ function registerIpcHandlers(): void {
     }
     return false;
   });
+
+  ipcMain.handle("updater:get-state", () => autoUpdater?.getState());
+  ipcMain.handle("updater:check", async () => autoUpdater?.checkAndAutoDownload());
+  ipcMain.handle("updater:quit-and-install", () => autoUpdater?.quitAndInstall() ?? false);
 }
 
 function createMainWindow(): BrowserWindow {
@@ -170,9 +176,13 @@ function createMainWindow(): BrowserWindow {
 
 void app.whenReady().then(async () => {
   app.setAppUserModelId("com.clipforge.studio");
+  autoUpdater = new GitHubAutoUpdater(() => {
+    stopManagedServices();
+  });
   registerIpcHandlers();
   await ensurePackagedServices();
   createMainWindow();
+  autoUpdater.startAutoSchedule();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
@@ -180,6 +190,7 @@ void app.whenReady().then(async () => {
 });
 
 app.on("before-quit", () => {
+  autoUpdater?.stopAutoSchedule();
   stopManagedServices();
 });
 

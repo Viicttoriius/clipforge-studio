@@ -32,13 +32,16 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
+import type { UpdaterState } from "../../../preload/bridge.js";
 import { api, openExternalUrl } from "../lib/api.js";
+import { formatRelativeDate } from "../lib/format.js";
 
 interface Props {
   health: HealthReport | null;
   onRefreshHealth: () => Promise<void>;
   healthLoading: boolean;
   latestSetupJob: Job | null;
+  updater: UpdaterState | null;
 }
 
 const STATUS_BADGE: Record<HealthStatus, { label: string; cls: string }> = {
@@ -81,7 +84,7 @@ const TOOL_FIELD_LABELS: { key: keyof ToolPaths; label: string; placeholder: str
   { key: "copilot", label: "GitHub Copilot CLI", placeholder: "Detección automática" },
 ];
 
-export function SystemHealthView({ health, onRefreshHealth, healthLoading, latestSetupJob }: Props) {
+export function SystemHealthView({ health, onRefreshHealth, healthLoading, latestSetupJob, updater }: Props) {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [toolDraft, setToolDraft] = useState<ToolPaths>({
     ffmpeg: null,
@@ -375,6 +378,74 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
         <pre className="max-h-44 overflow-auto rounded-xl border border-emerald-500/30 bg-[#080B10] p-3.5 font-mono text-xs text-emerald-200">
           {smokeResult}
         </pre>
+      )}
+
+      {/* ═════════ TARJETA DE AUTO-ACTUALIZACIÓN EN 1 CLIC ═════════ */}
+      {window.clipforge?.isElectron && (
+        <section className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <span className="text-sm font-bold text-white">
+                Actualizaciones Automáticas · Versión actual v{updater?.currentVersion ?? "0.5.0"}
+              </span>
+              {updater?.status === "up-to-date" && (
+                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  ✓ Estás al día
+                </span>
+              )}
+              {updater?.status === "downloaded" && (
+                <span className="rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200">
+                  v{updater.latestVersion} lista para instalar
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-zinc-400">
+              ClipForge comprueba automáticamente GitHub Releases cada 30 minutos y descarga las nuevas versiones en segundo plano.
+              {updater?.checkedAt && (
+                <span className="ml-1.5 text-zinc-500">
+                  (Última comprobación: {formatRelativeDate(updater.checkedAt)})
+                </span>
+              )}
+            </p>
+            {updater?.status === "downloading" && (
+              <div className="pt-1 space-y-1">
+                <div className="h-2 w-72 overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    style={{ width: `${Math.max(4, updater.progressPct)}%` }}
+                    className="h-full rounded-full bg-cyan-400 transition-all"
+                  />
+                </div>
+                <div className="font-mono text-[11px] text-cyan-300">
+                  Descargando v{updater.latestVersion}: {updater.downloadedMb} / {updater.totalMb} MB ({updater.progressPct}%)
+                </div>
+              </div>
+            )}
+            {updater?.error && <div className="text-xs text-rose-300">Aviso actualizador: {updater.error}</div>}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {updater?.status === "downloaded" ? (
+              <button
+                type="button"
+                onClick={() => void window.clipforge?.quitAndInstallUpdate()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow hover:bg-emerald-300"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reiniciar y actualizar a v{updater.latestVersion}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={updater?.status === "checking" || updater?.status === "downloading"}
+                onClick={() => void window.clipforge?.checkForUpdates()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${updater?.status === "checking" ? "animate-spin" : ""}`} />
+                {updater?.status === "checking" ? "Buscando..." : "Buscar actualizaciones"}
+              </button>
+            )}
+          </div>
+        </section>
       )}
 
       {/* ═════════ BLOQUE 1: CONECTAR CUENTAS DE IA (GITHUB & GOOGLE) ═════════ */}

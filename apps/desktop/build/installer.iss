@@ -1,6 +1,8 @@
-; ClipForge Studio — Script de Instalador Oficial Windows (Inno Setup 6)
+; ClipForge Studio — Script de Instalador Oficial Windows (Inno Setup 6 + Auto-Updater silencioso)
+#ifndef MyAppVersion
+  #define MyAppVersion "0.5.0"
+#endif
 #define MyAppName "ClipForge Studio"
-#define MyAppVersion "0.5.0"
 #define MyAppPublisher "ClipForge Studio"
 #define MyAppExeName "ClipForge Studio.exe"
 
@@ -14,6 +16,8 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+CloseApplications=force
+RestartApplications=no
 OutputDir=..\release
 OutputBaseFilename=ClipForge-Studio-Setup-{#MyAppVersion}
 SetupIconFile=icon.ico
@@ -41,4 +45,13 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\resources\icon.ico"; Tasks: desktopicon
 
 [Run]
+; Instalación interactiva normal por el usuario
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Auto-relanzamiento tras pulsar «Reiniciar y actualizar» (/VERYSILENT /AUTORELAUNCH=1)
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent; Check: ShouldAutoRelaunch
+
+[Code]
+function ShouldAutoRelaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:AUTORELAUNCH|0}') = '1';
+end;
