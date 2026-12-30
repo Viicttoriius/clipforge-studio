@@ -9,7 +9,7 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json",
     "build": "tsc -p tsconfig.json",
-    "test": "tsx --test src/phase1.test.ts src/phase2.test.ts src/phase3.test.ts src/phase4.test.ts src/phase5.test.ts",
+    "test": "tsx --test src/phase1.test.ts src/phase2.test.ts src/phase3.test.ts src/phase4.test.ts src/phase5.test.ts src/phase6.test.ts",
     "db:migrate": "tsx src/db/cli.ts"
   },
   "dependencies": {

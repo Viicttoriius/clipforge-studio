@@ -5,6 +5,22 @@ import type { SettingsRepository } from "../../db/repositories/settings.js";
 import { resolveBinary, runProcess } from "../../lib/proc.js";
 import { AIProviderError, type AIProviderAdapter, type BuiltPrompt, type RawCompletionResult } from "./types.js";
 
+export interface CopilotCatalogModel {
+  id: string;
+  name: string;
+  vendor: string | null;
+  supportsVision: boolean;
+  multiplier: number | null;
+}
+
+const FALLBACK_COPILOT_MODELS: readonly CopilotCatalogModel[] = [
+  { id: "gpt-4.1", name: "GPT-4.1 (Incluido 0x)", vendor: "OpenAI", supportsVision: true, multiplier: 0 },
+  { id: "gpt-5-mini", name: "GPT-5 mini (Rápido)", vendor: "OpenAI", supportsVision: true, multiplier: 0 },
+  { id: "gpt-5", name: "GPT-5", vendor: "OpenAI", supportsVision: true, multiplier: 1 },
+  { id: "claude-sonnet-4.5", name: "Claude Sonnet 4.5", vendor: "Anthropic", supportsVision: true, multiplier: 1 },
+  { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", vendor: "Google", supportsVision: true, multiplier: 1 },
+];
+
 /**
  * Adaptador para `@microsoft/copilot-sdk` (v2) reutilizando las credenciales OAuth locales de Copilot CLI (`~/.copilot`).
  * Ejecuta sesiones efímeras sin herramientas (`tools: { availableTools: [] }`) y con `responseSchema` estructurado nativo.
@@ -321,6 +337,58 @@ export class CopilotSdkAdapter implements AIProviderAdapter {
       return { mode: "already-authenticated", login: recheck.login ?? null };
     }
     throw new Error(`Paso de autenticación inesperado: ${String(step.kind ?? "unknown")}`);
+  }
+
+  async listAvailableModels(): Promise<{
+    authenticated: boolean;
+    login: string | null;
+    live: boolean;
+    models: CopilotCatalogModel[];
+  }> {
+    try {
+      const client = await this.getClient();
+      const auth = await client.getAuthStatus().catch(() => null);
+      if (!auth?.isAuthenticated) {
+        return {
+          authenticated: false,
+          login: null,
+          live: false,
+          models: [...FALLBACK_COPILOT_MODELS],
+        };
+      }
+      const rawModels = await client.listModels().catch(() => []);
+      if (rawModels.length === 0) {
+        return {
+          authenticated: true,
+          login: auth.login ?? null,
+          live: false,
+          models: [...FALLBACK_COPILOT_MODELS],
+        };
+      }
+      const models: CopilotCatalogModel[] = rawModels.map((m) => {
+        const billingObj = m.billing as { multiplier?: number } | undefined;
+        return {
+          id: m.id,
+          name: m.name || m.id,
+          vendor: m.vendor ?? null,
+          supportsVision: Boolean(m.capabilities?.supports?.vision),
+          multiplier: typeof billingObj?.multiplier === "number" ? billingObj.multiplier : null,
+        };
+      });
+      return {
+        authenticated: true,
+        login: auth.login ?? null,
+        live: true,
+        models,
+      };
+    } catch {
+      return {
+        authenticated: false,
+        login: null,
+        live: false,
+        models: [...FALLBACK_COPILOT_MODELS],
+      };
+    }
   }
 
   async logout(): Promise<void> {

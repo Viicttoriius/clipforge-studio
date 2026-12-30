@@ -12,7 +12,9 @@ const InstallToolBodySchema = z.object({
 });
 
 export function registerSetupRoutes(app: FastifyInstance, setup: SetupAndAuthService): void {
-  // ── GitHub Copilot Login ──
+  // ── GitHub Copilot Login & Catálogo de Modelos ──
+  app.get("/api/setup/copilot/models", async () => setup.getCopilotCatalog());
+
   app.post("/api/setup/copilot/login", async () => setup.startCopilotLogin());
 
   app.post("/api/setup/copilot/terminal-login", async () => setup.openInteractiveTerminalForTool("copilot"));

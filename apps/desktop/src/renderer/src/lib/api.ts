@@ -119,6 +119,23 @@ export const api = {
     }),
 
   // ── Setup, Cuentas IA & Tienda Ollama (Fase 5) ──
+  getCopilotModels: () =>
+    request<{
+      enabled: boolean;
+      authenticated: boolean;
+      login: string | null;
+      live: boolean;
+      activeTextModel: string | null;
+      activeVisionModel: string | null;
+      models: {
+        id: string;
+        name: string;
+        vendor: string | null;
+        supportsVision: boolean;
+        multiplier: number | null;
+      }[];
+    }>("/api/setup/copilot/models"),
+
   startCopilotLogin: () =>
     request<{
       mode: "device-code" | "open-url" | "already-authenticated";
@@ -144,6 +161,12 @@ export const api = {
       bin: string | null;
       authenticated: boolean;
       version?: string | null;
+      enabled: boolean;
+      activeModel: string | null;
+      activeEffort: "low" | "medium" | "high" | "xhigh" | "max" | null;
+      minQuotaPercent: number;
+      liveModels: boolean;
+      models: { id: string; name: string; group: "gemini" | "third_party" }[];
       groups: {
         name: string;
         lowestPct: number;

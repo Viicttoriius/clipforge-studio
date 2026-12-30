@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  AIProviderId,
   AIRoutingMode,
+  AITask,
   AIUsageLog,
   AIUsageSummary,
   HealthCheckResult,
@@ -95,12 +97,13 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
     copilot: null,
   });
 
-  // Estado Login GitHub Copilot
+  // Estado Login & Modelos GitHub Copilot
   const [copilotDeviceCode, setCopilotDeviceCode] = useState<{
     userCode: string;
     verificationUri: string;
   } | null>(null);
   const [copilotBusy, setCopilotBusy] = useState(false);
+  const [copilotCatalog, setCopilotCatalog] = useState<Awaited<ReturnType<typeof api.getCopilotModels>> | null>(null);
 
   // Estado Google Antigravity
   const [agyStatus, setAgyStatus] = useState<Awaited<ReturnType<typeof api.getAntigravityStatus>> | null>(null);
@@ -120,9 +123,10 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
 
   const loadAll = useCallback(async () => {
     try {
-      const [s, u, agy, oll] = await Promise.all([
+      const [s, u, cop, agy, oll] = await Promise.all([
         api.getSettings(),
         api.getAiUsage(24),
+        api.getCopilotModels(),
         api.getAntigravityStatus(),
         api.getOllamaCatalog(),
       ]);
@@ -130,6 +134,7 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
       setToolDraft(s.tools);
       setUsageSummary(u.summary);
       setUsageRecent(u.recent.slice(0, 10));
+      setCopilotCatalog(cop);
       setAgyStatus(agy);
       setOllamaCatalog(oll);
       setBannerError(null);
@@ -260,6 +265,17 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
   const handleModeChange = async (mode: AIRoutingMode) => {
     const updated = await api.patchSettings({ ai: { mode } });
     setSettings(updated);
+  };
+
+  const handleTaskPrimaryProvider = async (task: AITask, primary: AIProviderId) => {
+    if (!settings) return;
+    const currentChain = settings.ai.policy[task] ?? ["copilot", "antigravity", "ollama"];
+    const nextChain: AIProviderId[] = [primary, ...currentChain.filter((p) => p !== primary)];
+    const updated = await api.patchSettings({
+      ai: { policy: { ...settings.ai.policy, [task]: nextChain } },
+    });
+    setSettings(updated);
+    setBannerMsg(`Prioridad actualizada para «${task}»: ${nextChain.join(" → ")}`);
   };
 
   const handleSaveTools = async () => {
@@ -475,6 +491,84 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
               </p>
               {copilotCheck?.detail && <div className="text-xs text-cyan-300">{copilotCheck.detail}</div>}
 
+              {/* Selectores dinámicos de modelo en GitHub Copilot */}
+              {settings && (
+                <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#090C11] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-zinc-300">
+                      Selección de modelos {copilotCatalog?.live ? "(en vivo desde tu cuenta)" : "(presets Copilot)"}
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={settings.ai.copilot.enabled}
+                        onChange={(e) =>
+                          void api
+                            .patchSettings({ ai: { copilot: { enabled: e.target.checked } } })
+                            .then(setSettings)
+                        }
+                        className="accent-cyan-400"
+                      />
+                      Usar Copilot
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-zinc-400">Modelo de Texto / Momentos</label>
+                      <select
+                        value={settings.ai.copilot.model ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value || null;
+                          void api
+                            .patchSettings({ ai: { copilot: { model: val } } })
+                            .then((s) => {
+                              setSettings(s);
+                              setBannerMsg(`Modelo Copilot (texto): ${val ?? "Automático"}`);
+                            });
+                        }}
+                        className="w-full rounded-lg border border-zinc-800 bg-[#0D1119] px-2.5 py-1.5 text-xs text-zinc-100"
+                      >
+                        <option value="">Automático (por defecto de Copilot)</option>
+                        {(copilotCatalog?.models ?? []).map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                            {m.multiplier !== null ? ` (${m.multiplier}x)` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-zinc-400">Modelo Multimodal (Visión)</label>
+                      <select
+                        value={settings.ai.copilot.visionModel ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value || null;
+                          void api
+                            .patchSettings({ ai: { copilot: { visionModel: val } } })
+                            .then((s) => {
+                              setSettings(s);
+                              setBannerMsg(`Modelo Copilot (visión): ${val ?? "Automático"}`);
+                            });
+                        }}
+                        className="w-full rounded-lg border border-zinc-800 bg-[#0D1119] px-2.5 py-1.5 text-xs text-zinc-100"
+                      >
+                        <option value="">Automático (primer modelo con visión)</option>
+                        {(copilotCatalog?.models ?? [])
+                          .filter((m) => m.supportsVision)
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                              {m.multiplier !== null ? ` (${m.multiplier}x)` : ""}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {copilotDeviceCode && (
                 <div className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/10 p-3.5 space-y-2">
                   <div className="text-xs font-semibold text-amber-200">
@@ -592,6 +686,94 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
                   ))}
                 </div>
               )}
+
+              {/* Selector dinámico de modelos y esfuerzo en Google Antigravity */}
+              {settings && (
+                <div className="mt-2 rounded-xl border border-white/[0.07] bg-[#090C11] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-zinc-300">
+                      Modelo y esfuerzo {agyStatus?.liveModels ? "(catálogo agy en vivo)" : "(presets Antigravity)"}
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={settings.ai.antigravity.enabled}
+                        onChange={(e) =>
+                          void api
+                            .patchSettings({ ai: { antigravity: { enabled: e.target.checked } } })
+                            .then(setSettings)
+                        }
+                        className="accent-cyan-400"
+                      />
+                      Usar Antigravity
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="block text-[11px] text-zinc-400">Modelo Antigravity (--model)</label>
+                      <select
+                        value={settings.ai.antigravity.model ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value || null;
+                          void api
+                            .patchSettings({ ai: { antigravity: { model: val } } })
+                            .then((s) => {
+                              setSettings(s);
+                              setBannerMsg(`Modelo Antigravity activo: ${val ?? "Automático del plan"}`);
+                            });
+                        }}
+                        className="w-full rounded-lg border border-zinc-800 bg-[#0D1119] px-2.5 py-1.5 text-xs text-zinc-100"
+                      >
+                        <option value="">Automático (modelo predeterminado de tu plan)</option>
+                        <optgroup label="Google Gemini (usa barra Gemini Models)">
+                          {(agyStatus?.models ?? [])
+                            .filter((m) => m.group === "gemini")
+                            .map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                        </optgroup>
+                        {(agyStatus?.models ?? []).some((m) => m.group === "third_party") && (
+                          <optgroup label="Terceros · Claude / GPT (usa barra Claude & GPT)">
+                            {(agyStatus?.models ?? [])
+                              .filter((m) => m.group === "third_party")
+                              .map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.name}
+                                </option>
+                              ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-zinc-400">Razonamiento (--effort)</label>
+                      <select
+                        value={settings.ai.antigravity.effort ?? "low"}
+                        onChange={(e) => {
+                          const effort = e.target.value as "low" | "medium" | "high" | "xhigh" | "max";
+                          void api
+                            .patchSettings({ ai: { antigravity: { effort } } })
+                            .then((s) => {
+                              setSettings(s);
+                              setBannerMsg(`Esfuerzo de razonamiento Antigravity: ${effort}`);
+                            });
+                        }}
+                        className="w-full rounded-lg border border-zinc-800 bg-[#0D1119] px-2.5 py-1.5 text-xs text-zinc-100"
+                      >
+                        <option value="low">Low (Rápido · ahorra cuota)</option>
+                        <option value="medium">Medium (Equilibrado)</option>
+                        <option value="high">High (Profundo)</option>
+                        <option value="xhigh">XHigh (Extra profundo)</option>
+                        <option value="max">Max (Máximo análisis)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
@@ -610,6 +792,58 @@ export function SystemHealthView({ health, onRefreshHealth, healthLoading, lates
             </div>
           </div>
         </div>
+
+        {/* Matriz visual de enrutamiento por tarea */}
+        {settings && settings.ai.mode !== "local_only" && (
+          <div className="glass-card rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-white">
+                  ¿Qué proveedor quieres usar primero en cada tarea? (con fallback automático si se agota la cuota)
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  Elige el motor principal para cada fase; si falla o no tiene sesión, ClipForge salta solo al siguiente.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {(
+                [
+                  { task: "moment_detection", label: "Detectar mejores momentos" },
+                  { task: "chapter_structuring", label: "Capítulos YouTube largos" },
+                  { task: "metadata_generation", label: "Títulos virales y hashtags" },
+                  { task: "thumbnail_selection", label: "Elegir mejor miniatura (Visión)" },
+                  { task: "visual_frame_analysis", label: "Detectar pantallas BRB (Visión)" },
+                  { task: "subtitle_cleanup", label: "Limpiar subtítulos masivos" },
+                ] as const
+              ).map(({ task, label }) => {
+                const chain = settings.ai.policy[task] ?? ["copilot", "antigravity", "ollama"];
+                const primary = chain[0] ?? "copilot";
+                return (
+                  <div
+                    key={task}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#090C11] px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-zinc-200">{label}</div>
+                      <div className="truncate font-mono text-[10px] text-zinc-500">{chain.join(" → ")}</div>
+                    </div>
+                    <select
+                      value={primary}
+                      onChange={(e) => void handleTaskPrimaryProvider(task, e.target.value as AIProviderId)}
+                      className="rounded-lg border border-zinc-800 bg-[#0D1119] px-2 py-1 text-xs font-semibold text-cyan-200"
+                    >
+                      <option value="copilot">GitHub Copilot</option>
+                      <option value="antigravity">Antigravity</option>
+                      <option value="ollama">Ollama Local</option>
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ═════════ BLOQUE 2: INSTALADOR DE MODELOS LOCALES OLLAMA ═════════ */}

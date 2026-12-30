@@ -33,6 +33,42 @@ export interface AgyQuotaGroupSummary {
   buckets: { id: string; name: string; window: string; remainingPct: number; resetTime: string | null }[];
 }
 
+export interface AgyCatalogModel {
+  id: string;
+  name: string;
+  group: "gemini" | "third_party";
+}
+
+const FALLBACK_AGY_MODELS: readonly AgyCatalogModel[] = [
+  { id: "gemini-helium-low", name: "Gemini Helium (Low · Ultra rápido)", group: "gemini" },
+  { id: "gemini-helium-high", name: "Gemini Helium (High)", group: "gemini" },
+  { id: "gemini-4-neon-medium", name: "Gemini Neon (Medium)", group: "gemini" },
+  { id: "gemini-4-neon-high", name: "Gemini Neon (High · Razonamiento Pro)", group: "gemini" },
+  { id: "gemini-4-carbon-high", name: "Gemini Carbon (High)", group: "gemini" },
+  { id: "gemini-4-hydrogen-high", name: "Gemini Hydrogen (High)", group: "gemini" },
+];
+
+export function parseAgyModelsOutput(stdout: string): AgyCatalogModel[] {
+  const models: AgyCatalogModel[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || /^fetching\b/i.test(line) || /^usage:/i.test(line)) continue;
+    const tabIdx = line.indexOf("\t");
+    const [idPart, labelPart] =
+      tabIdx > 0 ? [line.slice(0, tabIdx).trim(), line.slice(tabIdx + 1).trim()] : [line, line];
+    if (!idPart || /\s/.test(idPart) || seen.has(idPart)) continue;
+    seen.add(idPart);
+    const isThirdParty = /claude|gpt|sonnet|opus/i.test(idPart);
+    models.push({
+      id: idPart,
+      name: labelPart || idPart,
+      group: isThirdParty ? "third_party" : "gemini",
+    });
+  }
+  return models;
+}
+
 /**
  * Extrae las barras de cuota reales de `agy usage --json` (compatible con `command.data.groups[].buckets[].remaining_fraction`
  * de Antigravity CLI 1.6+ y formatos previos). Filtra al grupo de modelos relevante (por defecto Gemini) para que un 0%
@@ -124,6 +160,7 @@ export class AntigravityCliAdapter implements AIProviderAdapter {
   readonly supportsVision = true;
 
   private quotaCache: CachedQuota | null = null;
+  private modelsCache: { checkedAt: number; live: boolean; models: AgyCatalogModel[] } | null = null;
 
   constructor(
     private readonly settings: SettingsRepository,
@@ -264,6 +301,26 @@ export class AntigravityCliAdapter implements AIProviderAdapter {
         // ignorar
       }
     }
+  }
+
+  async listAvailableModels(force = false): Promise<{ live: boolean; models: AgyCatalogModel[] }> {
+    const now = Date.now();
+    if (!force && this.modelsCache && now - this.modelsCache.checkedAt < 300_000) {
+      return { live: this.modelsCache.live, models: this.modelsCache.models };
+    }
+    const bin = this.resolveAgy();
+    if (!bin) {
+      return { live: false, models: [...FALLBACK_AGY_MODELS] };
+    }
+    const res = await runProcess(bin, ["models"], { timeoutMs: 12_000 });
+    if (res.exitCode === 0 && res.stdout.trim()) {
+      const parsed = parseAgyModelsOutput(res.stdout);
+      if (parsed.length > 0) {
+        this.modelsCache = { checkedAt: now, live: true, models: parsed };
+        return { live: true, models: parsed };
+      }
+    }
+    return { live: false, models: [...FALLBACK_AGY_MODELS] };
   }
 
   async checkHealth(): Promise<HealthCheckResult> {

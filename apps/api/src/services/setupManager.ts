@@ -143,26 +143,57 @@ export class SetupAndAuthService {
     await this.healthService.runAll();
   }
 
+  async getCopilotCatalog() {
+    const cfg = this.repos.settings.get("ai").copilot;
+    const cat = await this.copilotAdapter().listAvailableModels();
+    return {
+      enabled: cfg.enabled,
+      authenticated: cat.authenticated,
+      login: cat.login,
+      live: cat.live,
+      activeTextModel: cfg.model,
+      activeVisionModel: cfg.visionModel,
+      models: cat.models,
+    };
+  }
+
   // ─────────────────────── 2) Google Antigravity Status & Quota ───────────────────────
 
   async getAntigravityStatus() {
+    const cfg = this.repos.settings.get("ai").antigravity;
     const bin = resolveBinary(this.repos.settings.get("tools").agy, ["agy"]);
     if (!bin) {
+      const fallback = await this.agyAdapter().listAvailableModels();
       return {
         installed: false,
         bin: null,
         authenticated: false,
+        enabled: cfg.enabled,
+        activeModel: cfg.model,
+        activeEffort: cfg.effort,
+        minQuotaPercent: cfg.minQuotaPercent,
+        liveModels: false,
+        models: fallback.models,
         groups: [],
         downloadUrl: "https://antigravity.google",
       };
     }
-    const check = await this.agyAdapter().checkHealth();
-    const quota = await this.agyAdapter().inspectQuota(bin, true);
+    const [check, quota, modelCat] = await Promise.all([
+      this.agyAdapter().checkHealth(),
+      this.agyAdapter().inspectQuota(bin, true),
+      this.agyAdapter().listAvailableModels(),
+    ]);
     return {
       installed: true,
       bin,
       authenticated: check.status === "ok" || check.status === "degraded",
       version: check.version,
+      enabled: cfg.enabled,
+      activeModel: cfg.model,
+      activeEffort: cfg.effort,
+      minQuotaPercent: cfg.minQuotaPercent,
+      liveModels: modelCat.live,
+      models: modelCat.models,
       groups: quota.groups,
       downloadUrl: "https://antigravity.google",
     };
