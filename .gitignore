@@ -12,6 +12,7 @@ release/
 # Python
 .venv/
 __pycache__/
+*.egg-info/
 *.pyc
 .ruff_cache/
 .pytest_cache/
