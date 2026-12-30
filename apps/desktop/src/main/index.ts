@@ -5,6 +5,11 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 
 const managedChildren: ChildProcess[] = [];
 
+// Fuerza renderizado nítido High-DPI y subpíxel ClearType LCD en Windows (evita texto borroso en escalas 125%/150%)
+app.commandLine.appendSwitch("high-dpi-support", "1");
+app.commandLine.appendSwitch("lcd-text-aa");
+app.commandLine.appendSwitch("force-color-profile", "srgb");
+
 function isSafeExternalUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
@@ -142,6 +147,7 @@ function createMainWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      zoomFactor: 1.0,
     },
   });
 

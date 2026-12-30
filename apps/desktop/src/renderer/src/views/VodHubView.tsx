@@ -272,7 +272,7 @@ export function VodHubView({ refreshToken, activeJobsByVod, onOpenInStudio, onOp
             ].map((step) => (
               <div
                 key={step.n}
-                className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-black/35 px-3.5 py-2.5 backdrop-blur-sm"
+                className="flex items-start gap-2.5 rounded-xl border border-[#222B3A] bg-[#0E131D] px-3.5 py-2.5"
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/25 font-mono text-[11px] font-bold text-cyan-200">
                   {step.n}
@@ -715,7 +715,7 @@ export function VodHubView({ refreshToken, activeJobsByVod, onOpenInStudio, onOp
                   )}
 
                   <span
-                    className={`absolute left-3 top-3 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur-md ${pBadge.cls}`}
+                    className={`absolute left-3 top-3 rounded-full border bg-[#0E131D] px-2.5 py-0.5 text-[10px] font-bold ${pBadge.cls}`}
                   >
                     {pBadge.label}
                   </span>

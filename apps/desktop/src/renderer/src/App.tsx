@@ -87,7 +87,7 @@ export function App() {
     <div className="flex h-screen w-screen flex-col text-zinc-100">
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar Moderno */}
-        <aside className="flex w-68 shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#0B0E14]/95 px-3.5 py-5">
+        <aside className="flex w-68 shrink-0 flex-col justify-between border-r border-[#1E2634] bg-[#0B0E14] px-3.5 py-5">
           <div className="space-y-6">
             {/* Marca con Logo Oficial */}
             <div className="flex items-center gap-3 px-2">

@@ -5,50 +5,77 @@
     color-scheme: dark;
   }
 
+  html {
+    /* Tamaño base ligeramente mayor y renderizado subpíxel ClearType nativo de Windows */
+    font-size: 16px;
+    -webkit-font-smoothing: auto;
+    text-rendering: geometricPrecision;
+  }
+
   body {
-    font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at 15% 0%, #111827 0%, #090b10 55%, #07080c 100%);
-    color: #eef2f7;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-color: #090b10;
+    color: #f1f5f9;
     overflow: hidden;
+    letter-spacing: 0.005em;
   }
 
   code,
   pre,
   .font-mono {
-    font-family: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+    font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
   }
 }
 
+/*
+ * IMPORTANTE (Nitidez Skia/Chromium en Windows):
+ * Chromium desactiva el antialiasing subpíxel ClearType LCD cuando un contenedor tiene fondo
+ * semitransparente (rgba < 1), backdrop-filter o transform: translate/scale.
+ * Usamos fondos 100% opacos (#121722) y hover por borde/sombra sin `transform`, garantizando
+ * texto ultra-nítido alineado a la rejilla de píxeles físicos en cualquier escala DPI (100%/125%/150%).
+ */
 .glass-card {
-  background: linear-gradient(180deg, rgba(20, 25, 35, 0.88) 0%, rgba(14, 18, 25, 0.94) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  background-color: #121722;
+  border: 1px solid #222b3a;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
 }
 
 .glass-card-hover {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .glass-card-hover:hover {
-  border-color: rgba(34, 211, 238, 0.32);
-  transform: translateY(-1px);
-  box-shadow: 0 14px 34px -10px rgba(6, 182, 212, 0.14);
+  background-color: #151b28;
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 10px 28px -10px rgba(6, 182, 212, 0.16);
+}
+
+/* Elevar legibilidad de micro-etiquetas para que nunca caigan por debajo de 11.5px en Windows */
+.text-\[9px\],
+.text-\[10px\] {
+  font-size: 0.72rem !important;
+  line-height: 1.05rem !important;
+}
+
+.text-\[11px\] {
+  font-size: 0.78rem !important;
+  line-height: 1.15rem !important;
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #090b10;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #252d3d;
+  background: #273142;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #38445c;
+  background: #3b4963;
 }
