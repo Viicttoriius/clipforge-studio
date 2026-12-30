@@ -1,0 +1,32 @@
+{
+  "name": "clipforge-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ClipForge Studio — local-first VOD → clips/capítulos/Shorts con IA híbrida (Copilot SDK, Antigravity CLI, Ollama).",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,desktop,worker -c cyan,magenta,yellow \"pnpm --filter @clipforge/api dev\" \"pnpm --filter @clipforge/desktop dev\" \"pnpm --filter @clipforge/media-worker dev\"",
+    "dev:api": "pnpm --filter @clipforge/api dev",
+    "dev:desktop": "pnpm --filter @clipforge/desktop dev",
+    "dev:worker": "pnpm --filter @clipforge/media-worker dev",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "build": "pnpm -r build",
+    "dist:win": "pnpm --filter @clipforge/desktop dist:win",
+    "test": "pnpm --filter @clipforge/api test"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "electron",
+      "esbuild",
+      "koffi"
+    ]
+  }
+}

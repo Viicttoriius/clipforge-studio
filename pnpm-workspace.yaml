@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "services/*"
+
+# Dependencias con scripts de instalación nativos/binarios permitidos explícitamente
+onlyBuiltDependencies:
+  - better-sqlite3
+  - electron
+  - esbuild
+  - koffi

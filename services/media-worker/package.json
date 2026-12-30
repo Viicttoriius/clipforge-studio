@@ -1,0 +1,13 @@
+{
+  "name": "@clipforge/media-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Media Worker Python (FastAPI + faster-whisper + scipy/numpy + FFmpeg NVENC + yt-dlp).",
+  "scripts": {
+    "dev": "node scripts/run_dev.mjs",
+    "sync:full": "uv sync",
+    "typecheck": "node -e \"process.exit(0)\"",
+    "build": "node -e \"process.exit(0)\""
+  }
+}

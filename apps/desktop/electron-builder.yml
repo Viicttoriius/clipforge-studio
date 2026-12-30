@@ -1,0 +1,51 @@
+appId: com.clipforge.studio
+productName: ClipForge Studio
+copyright: Copyright © 2026 ClipForge Studio
+asar: false
+npmRebuild: false
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - "out/**/*"
+  - "package.json"
+
+extraResources:
+  - from: "build/icon.ico"
+    to: "icon.ico"
+  - from: "build/icon.png"
+    to: "icon.png"
+  - from: "stage/api"
+    to: "api"
+    filter:
+      - "**/*"
+  - from: "stage/runtime"
+    to: "runtime"
+    filter:
+      - "**/*"
+  - from: "stage/media-worker"
+    to: "media-worker"
+    filter:
+      - "**/*"
+
+win:
+  icon: build/icon.ico
+  signAndEditExecutable: false
+  target:
+    - target: dir
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ClipForge Studio
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  artifactName: "ClipForge-Studio-Setup-${version}.${ext}"

@@ -1,0 +1,15 @@
+[project]
+name = "clipforge-media-worker"
+version = "0.2.0"
+description = "Worker local de procesamiento multimedia para ClipForge Studio (ASR faster-whisper, picos RMS scipy/numpy, chat listener, FFmpeg NVENC, yt-dlp)."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.34.0",
+  "pydantic>=2.10.0",
+  "numpy>=2.1.0",
+  "scipy>=1.14.0",
+  "yt-dlp>=2025.1.0",
+  "faster-whisper>=1.1.0",
+  "websockets>=14.0",
+]

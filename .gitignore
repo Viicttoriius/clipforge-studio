@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+stage/
+release/
+.vite/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Datos locales (por defecto viven en %APPDATA%/ClipForgeStudio, nunca en el repo)
+.data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
